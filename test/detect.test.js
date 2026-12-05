@@ -7369,37 +7369,6 @@ test("default-font stays quiet on pairings, lookalikes and native code", () => {
 
 test("entrance-everywhere flags the same entrance on three or more blocks", () => {
   const entrances = (src, file) => scanSource(src, file).filter((f) => f.rule === "entrance-everywhere").map((f) => f.line);
-
-      // Animate.css 4: directional fade and slide entrances.
-  const animateCss = [
-    '<section class="animate__animated animate__fadeInUp">a</section>',
-    '<section class="animate__animated animate__fadeInDown">b</section>',
-    '<section class="animate__animated animate__slideInLeft">c</section>',
-  ].join("\n");
-  assert.deepStrictEqual(entrances(animateCss, "index.html"), [1]);
-
-  // Animate.css 3: legacy class names.
-  const animateCss3 = [
-    '<section class="wow animated fadeInUp">a</section>',
-    '<section class="wow animated fadeInDown">b</section>',
-    '<section class="wow animated slideInLeft">c</section>',
-  ].join("\n");
-  assert.deepStrictEqual(entrances(animateCss3, "index.html"), [1]);
-
-  // Two elements are not enough.
-  assert.deepStrictEqual(
-    entrances(animateCss.split("\n").slice(0, 2).join("\n"), "index.html"),
-    []
-  );
-
-  // Non-moving animations must not count.
-  const staticAnimations = [
-    '<section class="animate__animated animate__pulse">a</section>',
-    '<section class="animate__animated animate__zoomIn">b</section>',
-    '<section class="animate__animated animate__fadeIn">c</section>',
-  ].join("\n");
-  assert.deepStrictEqual(entrances(staticAnimations, "index.html"), []);
-
   // The example from the issue: flagged once, on the first entrance.
   const landing = [
     'import { motion } from "framer-motion";',
@@ -9076,4 +9045,34 @@ test("an .xml file that declares the android namespace is scanned whatever its r
   assert.deepStrictEqual(scanSource('<svg><item android:textSize="12dp"/></svg>\n', "a.xml"), []);
     // A namespace that only appears inside a comment does not count.
   assert.deepStrictEqual(scanSource('<project><!-- xmlns:android="http://schemas.android.com/apk/res/android" --><item android:textSize="12dp"/></project>\n', "pom.xml"), []);
+});
+
+test("entrance-everywhere reads Animate.css entrance classes (issue #790)", () => {
+  const entrances = (src, file = "index.html") => scanSource(src, file).filter((f) => f.rule === "entrance-everywhere").map((f) => f.line);
+  const sections = (...classes) => classes.map((c, i) => `<section class="${c}">${i}</section>`).join("\n");
+
+  // The example from the issue: Animate.css 4, reported once at the first.
+  assert.deepStrictEqual(entrances(sections(
+    "features animate__animated animate__fadeInUp",
+    "pricing animate__animated animate__fadeInUp",
+    "faq animate__animated animate__fadeInUp",
+  )), [1]);
+  assert.deepStrictEqual(entrances(sections(
+    "animate__animated animate__fadeInDown",
+    "animate__animated animate__fadeInLeft",
+    "animate__animated animate__slideInRight",
+  )), [1]);
+  assert.deepStrictEqual(entrances(Array(3).fill('<section className={"animate__animated animate__fadeInUp"}>a</section>').join("\n"), "Page.tsx"), [1]);
+
+  // Animate.css 3 class names, also with WOW.js's wow class.
+  assert.deepStrictEqual(entrances(sections("animated fadeInUp", "animated fadeInDown", "animated slideInLeft")), [1]);
+  assert.deepStrictEqual(entrances(sections("wow animated fadeInUp", "wow animated fadeInUp", "wow animated fadeInUp")), [1]);
+  assert.deepStrictEqual(entrances(sections("wow fadeInUp", "wow fadeInUp", "wow slideInLeft")), [1]);
+
+  // Effects that do not move the block stay quiet.
+  assert.deepStrictEqual(entrances(sections("animate__animated animate__pulse", "animate__animated animate__zoomIn", "animate__animated animate__fadeIn")), []);
+  assert.deepStrictEqual(entrances(sections("animated fadeIn", "animated zoomIn", "wow pulse")), []);
+
+  // One or two such elements stay quiet.
+  assert.deepStrictEqual(entrances(sections("animate__animated animate__fadeInUp", "animate__animated animate__fadeInUp")), []);
 });
