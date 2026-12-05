@@ -4237,6 +4237,26 @@ const rules = [
         if (animateSpent > SCAN_BUDGET) break;
         if (fadeInRe.test(str) && slideInRe.test(str)) add(start + 1);
       }
+
+      // Animate.css: detect repeated directional entrance animations.
+      const animateCssClass = /\bclass(?:Name)?\s*=\s*(["'`])([^"'`]*?)\1/g;
+
+     for (const m of matches(animateCssClass, code)) {
+     const classes = m[2];
+
+    // Animate.css v4
+    const v4 =
+      /(?:^|\s)animate__animated(?:\s|$)/.test(classes) &&
+      /(?:^|\s)animate__(?:fadeIn|slideIn)(?:Up|Down|Left|Right)(?:\s|$)/.test(classes);
+
+    // Animate.css v3, including WOW.js
+    const v3 =
+      /(?:^|\s)animated(?:\s|$)/.test(classes) &&
+      /(?:^|\s)(?:fadeIn|slideIn)(?:Up|Down|Left|Right)(?:\s|$)/.test(classes);
+
+    if (v4 || v3) add(m.index);
+      }
+
       return hits.size >= 3 ? [Math.min(...hits)] : [];
     },
   },

@@ -7336,6 +7336,37 @@ test("default-font stays quiet on pairings, lookalikes and native code", () => {
 
 test("entrance-everywhere flags the same entrance on three or more blocks", () => {
   const entrances = (src, file) => scanSource(src, file).filter((f) => f.rule === "entrance-everywhere").map((f) => f.line);
+
+      // Animate.css 4: directional fade and slide entrances.
+  const animateCss = [
+    '<section class="animate__animated animate__fadeInUp">a</section>',
+    '<section class="animate__animated animate__fadeInDown">b</section>',
+    '<section class="animate__animated animate__slideInLeft">c</section>',
+  ].join("\n");
+  assert.deepStrictEqual(entrances(animateCss, "index.html"), [1]);
+
+  // Animate.css 3: legacy class names.
+  const animateCss3 = [
+    '<section class="wow animated fadeInUp">a</section>',
+    '<section class="wow animated fadeInDown">b</section>',
+    '<section class="wow animated slideInLeft">c</section>',
+  ].join("\n");
+  assert.deepStrictEqual(entrances(animateCss3, "index.html"), [1]);
+
+  // Two elements are not enough.
+  assert.deepStrictEqual(
+    entrances(animateCss.split("\n").slice(0, 2).join("\n"), "index.html"),
+    []
+  );
+
+  // Non-moving animations must not count.
+  const staticAnimations = [
+    '<section class="animate__animated animate__pulse">a</section>',
+    '<section class="animate__animated animate__zoomIn">b</section>',
+    '<section class="animate__animated animate__fadeIn">c</section>',
+  ].join("\n");
+  assert.deepStrictEqual(entrances(staticAnimations, "index.html"), []);
+
   // The example from the issue: flagged once, on the first entrance.
   const landing = [
     'import { motion } from "framer-motion";',
